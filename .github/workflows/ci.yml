@@ -1,0 +1,70 @@
+name: SentinelOps CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend-and-evals:
+    runs-on: ubuntu-latest
+    env:
+      DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Install Python 3.12 and dependencies
+        run: |
+          uv python install 3.12
+          uv sync --frozen --extra dev --extra ml --extra rag --extra mcp --extra agents --extra evals --extra observability
+
+      - name: Run Ruff lint & format check
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Run mypy strict typecheck
+        run: uv run mypy backend evals tests
+
+      - name: Generate telemetry, train ML model, and index runbooks
+        run: |
+          uv run python -m backend.ml.simulator
+          uv run python -m backend.ml.train
+          uv run python -m backend.rag.indexer
+
+      - name: Run unit & integration tests
+        run: uv run pytest tests/ -v
+
+      - name: Run offline retrieval & groundedness evals
+        run: uv run pytest evals/test_evals.py -v
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install frontend dependencies
+        run: npm ci || npm install
+
+      - name: Build Next.js Mission Control UI
+        run: npm run build

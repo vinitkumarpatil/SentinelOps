@@ -1,0 +1,124 @@
+services:
+  mcp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: sentinelops-mcp-server
+    command: ["uv", "run", "--no-sync", "python", "-m", "backend.mcp_servers.ops_server"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MCP_SERVER_HOST: "0.0.0.0"
+      MCP_SERVER_PORT: "8001"
+      TELEMETRY_DB_PATH: "/app/data/telemetry.db"
+      QDRANT_DB_PATH: "/app/data/qdrant_db"
+      AUDIT_LOG_PATH: "/app/data/audit_log.json"
+      REMEDIATION_APPROVAL_TOKEN: "${REMEDIATION_APPROVAL_TOKEN:-local-dev-approval-token}"
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import socket; s = socket.create_connection(('127.0.0.1', 8001), 2); s.close()",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  backend-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: sentinelops-backend-api
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "backend.api.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      API_HOST: "0.0.0.0"
+      API_PORT: "8000"
+      MCP_SERVER_URL: "http://mcp-server:8001/mcp"
+      CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
+      USE_MOCK_LLM: "${USE_MOCK_LLM:-true}"
+      REMEDIATION_APPROVAL_TOKEN: "${REMEDIATION_APPROVAL_TOKEN:-local-dev-approval-token}"
+      TELEMETRY_DB_PATH: "/app/data/telemetry.db"
+      MODEL_ARTIFACT_PATH: "/app/data/models/anomaly_detector.joblib"
+      MODEL_METRICS_PATH: "/app/data/models/metrics.json"
+      CHECKPOINTS_DB_PATH: "/app/data/checkpoints.db"
+      AUDIT_LOG_PATH: "/app/data/audit_log.json"
+      TRACES_JSONL_PATH: "/app/data/traces.jsonl"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        NEXT_PUBLIC_API_URL: "http://localhost:8000"
+    container_name: sentinelops-frontend
+    environment:
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      NEXT_PUBLIC_API_URL: "http://localhost:8000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend-api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped

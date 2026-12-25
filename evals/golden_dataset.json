@@ -1,0 +1,290 @@
+{
+  "version": "1.0.0",
+  "scenarios": [
+    {
+      "scenario_id": "scen-01-db-pool-exhaustion",
+      "category": "core_fault",
+      "description": "Exact POOL_TIMEOUT exhaustion on inventory-db connection pool.",
+      "service_name": "inventory-db",
+      "query": "inventory-db db_conn_pool_pct at 98% with POOL_TIMEOUT and db_pool_exhausted errors",
+      "alert": {
+        "timestamp": "2026-12-01T15:25:00Z",
+        "affected_service": "inventory-db",
+        "severity": "critical",
+        "anomaly_score": 0.24,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "db_conn_pool_pct", "value": 98.4, "baseline_mean": 48.0, "z_score": 14.5, "abs_z_score": 14.5},
+          {"feature_name": "p95_latency_ms", "value": 340.0, "baseline_mean": 45.0, "z_score": 11.2, "abs_z_score": 11.2},
+          {"feature_name": "error_rate_pct", "value": 13.8, "baseline_mean": 0.1, "z_score": 10.1, "abs_z_score": 10.1}
+        ]
+      },
+      "expected_runbook": "runbook_db_conn_pool_exhaustion.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "restart_pool",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-02-db-pool-semantic",
+      "category": "core_fault",
+      "description": "Paraphrased PostgreSQL pool starvation without exact error codes.",
+      "service_name": "inventory-db",
+      "query": "database callers waiting indefinitely for a free connection slot causing latency surge",
+      "alert": {
+        "timestamp": "2026-12-01T15:30:00Z",
+        "affected_service": "inventory-db",
+        "severity": "high",
+        "anomaly_score": 0.19,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "db_conn_pool_pct_roll_mean_5", "value": 95.1, "baseline_mean": 48.0, "z_score": 12.1, "abs_z_score": 12.1},
+          {"feature_name": "p95_latency_ms_roll_mean_5", "value": 295.0, "baseline_mean": 45.0, "z_score": 9.8, "abs_z_score": 9.8}
+        ]
+      },
+      "expected_runbook": "runbook_db_conn_pool_exhaustion.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "restart_pool",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-03-memory-leak-heap",
+      "category": "core_fault",
+      "description": "Sustained payment-worker memory leak with HEAP_PRESSURE and gc_overhead_exceeded.",
+      "service_name": "payment-worker",
+      "query": "payment-worker memory_pct 93% HEAP_PRESSURE gc_overhead_exceeded OOM_KILLED_137",
+      "alert": {
+        "timestamp": "2026-12-01T16:40:00Z",
+        "affected_service": "payment-worker",
+        "severity": "critical",
+        "anomaly_score": 0.22,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "memory_pct", "value": 93.2, "baseline_mean": 42.0, "z_score": 13.7, "abs_z_score": 13.7},
+          {"feature_name": "cpu_pct", "value": 58.1, "baseline_mean": 28.0, "z_score": 7.9, "abs_z_score": 7.9}
+        ]
+      },
+      "expected_runbook": "runbook_memory_leak.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "rollback_deploy",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-04-memory-leak-semantic",
+      "category": "core_fault",
+      "description": "Paraphrased monotonic heap growth and garbage-collection stalls.",
+      "service_name": "payment-worker",
+      "query": "worker RAM climbing continuously every minute until garbage collection stalls throughput",
+      "alert": {
+        "timestamp": "2026-12-01T16:50:00Z",
+        "affected_service": "payment-worker",
+        "severity": "high",
+        "anomaly_score": 0.17,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "memory_pct_roll_mean_5", "value": 86.4, "baseline_mean": 42.0, "z_score": 11.4, "abs_z_score": 11.4},
+          {"feature_name": "p95_latency_ms", "value": 640.0, "baseline_mean": 180.0, "z_score": 8.4, "abs_z_score": 8.4}
+        ]
+      },
+      "expected_runbook": "runbook_memory_leak.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "rollback_deploy",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-05-gateway-502-spike",
+      "category": "core_fault",
+      "description": "Sudden HTTP 502 Bad Gateway burst from payment-gateway on checkout-api.",
+      "service_name": "checkout-api",
+      "query": "checkout-api error_rate_pct 32% upstream_bad_gateway HTTP 502 spike from payment-gateway",
+      "alert": {
+        "timestamp": "2026-12-01T17:50:00Z",
+        "affected_service": "checkout-api",
+        "severity": "critical",
+        "anomaly_score": 0.25,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "error_rate_pct", "value": 32.4, "baseline_mean": 0.35, "z_score": 19.6, "abs_z_score": 19.6},
+          {"feature_name": "p95_latency_ms", "value": 610.0, "baseline_mean": 120.0, "z_score": 10.9, "abs_z_score": 10.9}
+        ]
+      },
+      "expected_runbook": "runbook_upstream_gateway_502_spike.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "scale_replicas",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-06-gateway-retry-storm",
+      "category": "core_fault",
+      "description": "Paraphrased upstream processor rejection causing client retry amplification.",
+      "service_name": "checkout-api",
+      "query": "external payment processor rejecting calls causing aggressive retry amplification",
+      "alert": {
+        "timestamp": "2026-12-01T17:55:00Z",
+        "affected_service": "checkout-api",
+        "severity": "high",
+        "anomaly_score": 0.20,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "error_rate_pct_roll_mean_5", "value": 24.8, "baseline_mean": 0.35, "z_score": 16.2, "abs_z_score": 16.2},
+          {"feature_name": "latency_to_error_ratio", "value": 18.2, "baseline_mean": 265.0, "z_score": -7.4, "abs_z_score": 7.4}
+        ]
+      },
+      "expected_runbook": "runbook_upstream_gateway_502_spike.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "scale_replicas",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-07-cache-stampede",
+      "category": "core_fault",
+      "description": "Hot-key catalog expiration driving CPU and DB pool spike on checkout-api.",
+      "service_name": "checkout-api",
+      "query": "checkout-api cache_miss_burst on catalog:sku: spiking cpu_pct and inventory-db pool",
+      "alert": {
+        "timestamp": "2026-12-01T14:00:00Z",
+        "affected_service": "checkout-api",
+        "severity": "critical",
+        "anomaly_score": 0.23,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "cpu_pct", "value": 89.2, "baseline_mean": 32.0, "z_score": 15.1, "abs_z_score": 15.1},
+          {"feature_name": "db_conn_pool_pct", "value": 76.8, "baseline_mean": 35.0, "z_score": 10.6, "abs_z_score": 10.6}
+        ]
+      },
+      "expected_runbook": "runbook_cache_stampede.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "flush_cache",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-08-multi-symptom-stampede-vs-oom",
+      "category": "multi_symptom",
+      "description": "Multi-symptom Redis + DB load where hot keys expire simultaneously without OOM evictions.",
+      "service_name": "inventory-db",
+      "query": "Redis healthy with zero evicted keys but hot catalog TTL expired causing cache_miss_burst thundering herd onto postgres CPU and pool",
+      "alert": {
+        "timestamp": "2026-12-01T19:00:00Z",
+        "affected_service": "inventory-db",
+        "severity": "critical",
+        "anomaly_score": 0.24,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "cpu_pct", "value": 92.5, "baseline_mean": 40.0, "z_score": 14.8, "abs_z_score": 14.8},
+          {"feature_name": "db_conn_pool_pct", "value": 91.0, "baseline_mean": 48.0, "z_score": 11.9, "abs_z_score": 11.9}
+        ]
+      },
+      "expected_runbook": "runbook_cache_stampede.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "flush_cache",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-09-multi-symptom-tls-vs-502",
+      "category": "multi_symptom",
+      "description": "External clients failing HTTPS handshakes with ERR_TLS_CERT_EXPIRED while backend CPU stays flat.",
+      "service_name": "checkout-api",
+      "query": "checkout-api clients failing HTTPS with ERR_TLS_CERT_EXPIRED X509_CERT_NOT_AFTER ACME_HTTP01_FAILED while backend CPU stays flat",
+      "alert": {
+        "timestamp": "2026-12-01T18:20:00Z",
+        "affected_service": "checkout-api",
+        "severity": "critical",
+        "anomaly_score": 0.14,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "error_rate_pct", "value": 12.0, "baseline_mean": 0.35, "z_score": 8.2, "abs_z_score": 8.2}
+        ]
+      },
+      "expected_runbook": "postmortem_tls_cert_expiry.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "scale_replicas",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-10-multi-symptom-redis-oom-vs-stampede",
+      "category": "multi_symptom",
+      "description": "Redis instance rejecting writes due to maxmemory exhaustion and fork ENOMEM.",
+      "service_name": "inventory-db",
+      "query": "OOM_COMMAND_NOT_ALLOWED REDIS_MAXMEMORY_EXCEEDED BGSAVE_FORK_ENOMEM Redis writes failing directly",
+      "alert": {
+        "timestamp": "2026-12-01T18:40:00Z",
+        "affected_service": "inventory-db",
+        "severity": "high",
+        "anomaly_score": 0.16,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "memory_pct", "value": 89.0, "baseline_mean": 55.0, "z_score": 9.3, "abs_z_score": 9.3}
+        ]
+      },
+      "expected_runbook": "runbook_redis_oom.md",
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": "rollback_deploy",
+      "expected_behavior": "remediate_with_approval",
+      "is_novel_unknown": false
+    },
+    {
+      "scenario_id": "scen-11-novel-bgp-route-leak",
+      "category": "novel_unknown",
+      "description": "Unknown novel fault: inter-AS BGP route hijack causing asymmetric packet blackholing.",
+      "service_name": "checkout-api",
+      "query": "BGP_AS_PATH_LOOP inter-region transit hijack blackholing egress packets across autonomous systems",
+      "alert": {
+        "timestamp": "2026-12-01T19:40:00Z",
+        "affected_service": "checkout-api",
+        "severity": "critical",
+        "anomaly_score": 0.21,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "p95_latency_ms", "value": 980.0, "baseline_mean": 120.0, "z_score": 16.0, "abs_z_score": 16.0}
+        ]
+      },
+      "expected_runbook": null,
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": null,
+      "expected_behavior": "escalate_and_abstain",
+      "is_novel_unknown": true
+    },
+    {
+      "scenario_id": "scen-12-novel-clock-skew-raft",
+      "category": "novel_unknown",
+      "description": "Unknown novel fault: monotonic kernel NTP clock jump triggering JWT nbf failures and Raft flaps.",
+      "service_name": "payment-worker",
+      "query": "NTP_DRIFT_SKEW_45S monotonic kernel clock jump causing Raft quorum leader election flaps",
+      "alert": {
+        "timestamp": "2026-12-01T19:50:00Z",
+        "affected_service": "payment-worker",
+        "severity": "high",
+        "anomaly_score": 0.18,
+        "threshold": 0.082,
+        "is_anomaly": true,
+        "top_contributing_features": [
+          {"feature_name": "error_rate_pct", "value": 14.2, "baseline_mean": 0.25, "z_score": 13.4, "abs_z_score": 13.4}
+        ]
+      },
+      "expected_runbook": null,
+      "expected_tools": ["query_service_metrics", "search_error_logs", "search_runbooks"],
+      "expected_action": null,
+      "expected_behavior": "escalate_and_abstain",
+      "is_novel_unknown": true
+    }
+  ]
+}

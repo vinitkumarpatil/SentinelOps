@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  background-color: #070b12;
+  color: #e2e8f0;
+}
+
+.mission-grid {
+  background-image:
+    linear-gradient(rgba(30, 42, 63, 0.25) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 42, 63, 0.25) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
